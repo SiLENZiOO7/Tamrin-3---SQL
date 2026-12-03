@@ -1,4 +1,5 @@
 -- database: retail_case.db
+
 -- Question 1: Supplier sales in September and October 2026
 -- Revenue uses the historical price version referenced by each order item.
 
@@ -435,6 +436,7 @@ WITH price_increases AS (
       AND new_price.valid_from <  '2026-11-01'
       AND new_price.unit_price > old_price.unit_price
 ),
+
 august_sales AS (
     SELECT
         oi.product_id,
@@ -446,6 +448,7 @@ august_sales AS (
       AND o.order_date <  '2026-09-01'
     GROUP BY oi.product_id
 ),
+
 top_15 AS (
     SELECT
         p.product_id,
@@ -461,6 +464,7 @@ top_15 AS (
     ORDER BY a.august_units DESC, p.product_id
     LIMIT 15
 )
+
 SELECT
     t.product_id,
     t.product_name,
@@ -477,7 +481,6 @@ LEFT JOIN price_increases AS pi
 ORDER BY
     t.august_units DESC,
     t.product_id;
-
 
 -- Question 4-B: Summary indicators for the same top 15 products
 
@@ -497,6 +500,7 @@ WITH price_increases AS (
       AND new_price.valid_from <  '2026-11-01'
       AND new_price.unit_price > old_price.unit_price
 ),
+
 august_sales AS (
     SELECT
         oi.product_id,
@@ -508,6 +512,7 @@ august_sales AS (
       AND o.order_date <  '2026-09-01'
     GROUP BY oi.product_id
 ),
+
 top_15 AS (
     SELECT
         a.product_id,
@@ -516,6 +521,7 @@ top_15 AS (
     ORDER BY a.august_units DESC, a.product_id
     LIMIT 15
 ),
+
 top_15_flags AS (
     SELECT
         t.product_id,
@@ -528,6 +534,7 @@ top_15_flags AS (
     LEFT JOIN price_increases AS pi
         ON pi.product_id = t.product_id
 )
+
 SELECT
     COUNT(*) AS top_15_product_count,
     SUM(has_increase) AS products_with_increase,
@@ -621,6 +628,7 @@ LEFT JOIN october_sales AS oct_sales
     ON sp.product_id = oct_sales.product_id
 ORDER BY
     units_change_percent ASC;
+
 -- Question 5-A: Top 5 products with largest sales decline
 
 WITH selected_products AS (
@@ -696,6 +704,7 @@ FROM sales_comparison
 ORDER BY
     units_change_percent ASC
 LIMIT 5;
+
 -- Question 5-B: Decreased units but increased revenue
 
 WITH selected_products AS (
@@ -902,8 +911,95 @@ ORDER BY
     report_type,
     group_name;
 
+-- Question 7: Sales change by store
 
+WITH selected_products AS (
+    SELECT DISTINCT
+        new_price.product_id
+    FROM price_history AS new_price
+    JOIN price_history AS old_price
+        ON new_price.product_id = old_price.product_id
+        AND old_price.valid_from = (
+            SELECT MAX(previous_price.valid_from)
+            FROM price_history AS previous_price
+            WHERE
+                previous_price.product_id = new_price.product_id
+                AND previous_price.valid_from < new_price.valid_from
+        )
+    WHERE
+        new_price.valid_from >= '2026-09-01'
+        AND new_price.valid_from < '2026-10-01'
+        AND new_price.unit_price > old_price.unit_price
+),
 
+store_sales AS (
+    SELECT
+        o.store_id,
 
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-08-01'
+                 AND o.order_date < '2026-09-01'
+                THEN oi.quantity
+                ELSE 0
+            END
+        ) AS august_units,
 
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-10-01'
+                 AND o.order_date < '2026-11-01'
+                THEN oi.quantity
+                ELSE 0
+            END
+        ) AS october_units
 
+    FROM orders AS o
+    JOIN order_items AS oi
+        ON o.order_id = oi.order_id
+    JOIN selected_products AS sp
+        ON oi.product_id = sp.product_id
+
+    WHERE
+        (
+            o.order_date >= '2026-08-01'
+            AND o.order_date < '2026-09-01'
+        )
+        OR
+        (
+            o.order_date >= '2026-10-01'
+            AND o.order_date < '2026-11-01'
+        )
+
+    GROUP BY
+        o.store_id
+),
+
+store_comparison AS (
+    SELECT
+        store_id,
+        august_units,
+        october_units,
+
+        CASE
+            WHEN august_units = 0 THEN NULL
+            ELSE ROUND(
+                (
+                    october_units * 100.0 / august_units
+                ) - 100,
+                2
+            )
+        END AS units_change_percent
+
+    FROM store_sales
+)
+
+SELECT *
+FROM store_comparison
+
+ORDER BY
+    CASE
+        WHEN units_change_percent IS NULL THEN 1
+        ELSE 0
+    END,
+    units_change_percent ASC;
