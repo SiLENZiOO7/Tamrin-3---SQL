@@ -1,4 +1,26 @@
 ========================================
+QUESTION 1: SUPPLIER SALES COMPARISON
+========================================
+
+Supplier                         | Sep Units | Sep Sales | Oct Units | Oct Sales | Sales Change (%)
+---------------------------------|-----------|-----------|-----------|-----------|-----------------
+Bluewave Beverage Distribution   |       513 |   2818.23 |       582 |   3186.80 |            13.08
+Pacific Snacks Distribution      |       774 |   2972.75 |       805 |   3138.89 |             5.59
+Summit Retail Supply             |       708 |   3109.88 |       740 |   3104.58 |            -0.17
+BrightHome Essentials            |       568 |   3114.34 |       565 |   3048.75 |            -2.11
+Frostline Frozen Foods           |       517 |   2219.98 |       585 |   2488.80 |            12.11
+WellCare Distribution            |       296 |   1823.66 |       392 |   2383.24 |            30.68
+Metro Foods Wholesale            |       683 |   2124.24 |       697 |   2139.65 |             0.73
+Northline Dairy Supply           |       553 |   1761.39 |       547 |   1765.45 |             0.23
+Everyday Personal Care           |       312 |   1358.98 |       392 |   1729.61 |            27.27
+Harvest Pantry Wholesale         |       353 |   1742.65 |       373 |   1728.22 |            -0.83
+Cedar Consumer Goods             |       309 |   1427.31 |       298 |   1545.66 |             8.29
+Harbor Grocery Trading           |       278 |    840.78 |       299 |    971.02 |            15.49
+
+Execution Status: Finished without errors
+Rows Returned: 12
+
+========================================
 QUESTION 2-A: PRICE CHANGE EVENTS
 ========================================
 
@@ -185,27 +207,6 @@ Product ID | Product Name        | August Price | October Price
 Execution Status: Finished without errors
 Rows Returned: 3
 Execution Time: 12 ms
-========================================
-QUESTION 1: SUPPLIER SALES COMPARISON
-========================================
-
-Supplier | September Units | September Sales | October Units | October Sales | Sales Change (%)
---------|-----------------|-----------------|---------------|---------------|------------------
-Bluewave Beverage Distribution | 513 | 2818.23 | 582 | 3186.80 | 13.08
-Pacific Snacks Distribution | 774 | 2972.75 | 805 | 3138.89 | 5.59
-Summit Retail Supply | 708 | 3109.88 | 740 | 3104.58 | -0.17
-BrightHome Essentials | 568 | 3114.34 | 565 | 3048.75 | -2.11
-Frostline Frozen Foods | 517 | 2219.98 | 585 | 2488.80 | 12.11
-WellCare Distribution | 296 | 1823.66 | 392 | 2383.24 | 30.68
-Metro Foods Wholesale | 683 | 2124.24 | 697 | 2139.65 | 0.73
-Northline Dairy Supply | 553 | 1761.39 | 547 | 1765.45 | 0.23
-Everyday Personal Care | 312 | 1358.98 | 392 | 1729.61 | 27.27
-Harvest Pantry Wholesale | 353 | 1742.65 | 373 | 1728.22 | -0.83
-Cedar Consumer Goods | 309 | 1427.31 | 298 | 1545.66 | 8.29
-Harbor Grocery Trading | 278 | 840.78 | 299 | 971.02 | 15.49
-
-Execution Status: Finished without errors
-Rows Returned: 12
 
 ========================================
 QUESTION 4-A: TOP 15 PRODUCTS BY AUGUST SALES
@@ -236,13 +237,13 @@ Rows Returned: 15
 QUESTION 4-B: PRICE INCREASE SUMMARY FOR TOP 15
 ========================================
 
-Metric | Result
--------|-------
-Top 15 product count | 15
-Products with price increase | 4
-Percent of top 15 products with increase | 26.67%
-Total August units of top 15 products | 2032
-August units from products with increase | 641
+Metric                                      | Result
+--------------------------------------------|--------
+Top 15 product count                        |     15
+Products with price increase                |      4
+Percent of top 15 products with increase    | 26.67%
+Total August units of top 15 products       |   2032
+August units from products with increase    |    641
 Percent of August units from products with increase | 31.55%
 
 Execution Status: Finished without errors

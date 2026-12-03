@@ -1,115 +1,97 @@
 -- database: retail_case.db
 
 -- Question 1: Supplier sales in September and October 2026
--- Revenue uses the historical price version referenced by each order item.
 
-SELECT
-    s.supplier_name,
+WITH supplier_sales AS (
+    SELECT
+        s.supplier_id,
+        s.supplier_name,
 
-    COALESCE(SUM(
-        CASE
-            WHEN o.order_date >= '2026-09-01'
-             AND o.order_date <  '2026-10-01'
-            THEN oi.quantity
-            ELSE 0
-        END
-    ), 0) AS september_units,
-
-    ROUND(COALESCE(SUM(
-        CASE
-            WHEN o.order_date >= '2026-09-01'
-             AND o.order_date <  '2026-10-01'
-            THEN oi.quantity * ph.unit_price
-            ELSE 0
-        END
-    ), 0), 2) AS september_sales,
-
-    COALESCE(SUM(
-        CASE
-            WHEN o.order_date >= '2026-10-01'
-             AND o.order_date <  '2026-11-01'
-            THEN oi.quantity
-            ELSE 0
-        END
-    ), 0) AS october_units,
-
-    ROUND(COALESCE(SUM(
-        CASE
-            WHEN o.order_date >= '2026-10-01'
-             AND o.order_date <  '2026-11-01'
-            THEN oi.quantity * ph.unit_price
-            ELSE 0
-        END
-    ), 0), 2) AS october_sales,
-
-    CASE
-        WHEN COALESCE(SUM(
+        SUM(
             CASE
                 WHEN o.order_date >= '2026-09-01'
-                 AND o.order_date <  '2026-10-01'
+                 AND o.order_date < '2026-10-01'
+                THEN oi.quantity
+                ELSE 0
+            END
+        ) AS september_units,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-10-01'
+                 AND o.order_date < '2026-11-01'
+                THEN oi.quantity
+                ELSE 0
+            END
+        ) AS october_units,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-09-01'
+                 AND o.order_date < '2026-10-01'
                 THEN oi.quantity * ph.unit_price
                 ELSE 0
             END
-        ), 0) = 0
-        THEN NULL
+        ) AS september_revenue,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-10-01'
+                 AND o.order_date < '2026-11-01'
+                THEN oi.quantity * ph.unit_price
+                ELSE 0
+            END
+        ) AS october_revenue
+
+    FROM suppliers AS s
+
+    LEFT JOIN products AS p
+        ON p.supplier_id = s.supplier_id
+
+    LEFT JOIN order_items AS oi
+        ON oi.product_id = p.product_id
+
+    LEFT JOIN orders AS o
+        ON o.order_id = oi.order_id
+       AND o.order_date >= '2026-09-01'
+       AND o.order_date < '2026-11-01'
+
+    LEFT JOIN price_history AS ph
+        ON ph.price_id = oi.price_id
+
+    GROUP BY
+        s.supplier_id,
+        s.supplier_name
+)
+
+SELECT
+    supplier_name,
+    september_units,
+    october_units,
+    ROUND(september_revenue, 2) AS september_revenue,
+    ROUND(october_revenue, 2) AS october_revenue,
+
+    CASE
+        WHEN september_revenue = 0 THEN NULL
         ELSE ROUND(
-            100.0 * (
-                SUM(
-                    CASE
-                        WHEN o.order_date >= '2026-10-01'
-                         AND o.order_date <  '2026-11-01'
-                        THEN oi.quantity * ph.unit_price
-                        ELSE 0
-                    END
-                )
-                -
-                SUM(
-                    CASE
-                        WHEN o.order_date >= '2026-09-01'
-                         AND o.order_date <  '2026-10-01'
-                        THEN oi.quantity * ph.unit_price
-                        ELSE 0
-                    END
-                )
-            )
-            /
-            SUM(
-                CASE
-                    WHEN o.order_date >= '2026-09-01'
-                     AND o.order_date <  '2026-10-01'
-                    THEN oi.quantity * ph.unit_price
-                    ELSE 0
-                END
-            ),
+            100.0 * (october_revenue - september_revenue)
+            / september_revenue,
             2
         )
-    END AS sales_change_percent
+    END AS revenue_change_percent
 
-FROM suppliers AS s
-LEFT JOIN products AS p
-    ON p.supplier_id = s.supplier_id
-LEFT JOIN order_items AS oi
-    ON oi.product_id = p.product_id
-LEFT JOIN orders AS o
-    ON o.order_id = oi.order_id
-   AND o.order_date >= '2026-09-01'
-   AND o.order_date <  '2026-11-01'
-LEFT JOIN price_history AS ph
-    ON ph.price_id = oi.price_id
-
-GROUP BY
-    s.supplier_id,
-    s.supplier_name
+FROM supplier_sales
 
 ORDER BY
-    october_sales DESC,
-    s.supplier_name;
+    october_revenue DESC,
+    supplier_name;
 
 -- Question 2-A: Count price increase, decrease and unchanged events
 
 WITH price_events AS (
     SELECT
         new_price.product_id,
+
         CASE
             WHEN new_price.unit_price > old_price.unit_price
                 THEN 'Increase'
@@ -117,33 +99,37 @@ WITH price_events AS (
                 THEN 'Decrease'
             ELSE 'No change'
         END AS event_type
+
     FROM price_history AS new_price
+
     JOIN price_history AS old_price
         ON new_price.product_id = old_price.product_id
-        AND old_price.valid_from = (
+       AND old_price.valid_from = (
             SELECT MAX(previous_price.valid_from)
             FROM price_history AS previous_price
-            WHERE
-                previous_price.product_id = new_price.product_id
-                AND previous_price.valid_from < new_price.valid_from
-        )
-    WHERE
-        new_price.valid_from >= '2026-09-01'
-        AND new_price.valid_from < '2026-11-01'
+            WHERE previous_price.product_id = new_price.product_id
+              AND previous_price.valid_from < new_price.valid_from
+       )
+
+    WHERE new_price.valid_from >= '2026-09-01'
+      AND new_price.valid_from < '2026-11-01'
 )
 
 SELECT
     event_type,
     COUNT(*) AS event_count,
     COUNT(DISTINCT product_id) AS distinct_products
+
 FROM price_events
+
 GROUP BY
     event_type
+
 ORDER BY
     CASE event_type
         WHEN 'Increase' THEN 1
         WHEN 'Decrease' THEN 2
-        WHEN 'No change' THEN 3
+        ELSE 3
     END;
 
 -- Question 2-B: Top 10 price increases by percentage
@@ -154,11 +140,13 @@ SELECT
     new_price.valid_from AS price_change_date,
     old_price.unit_price AS old_price,
     new_price.unit_price AS new_price,
+
     ROUND(
         100.0 * (new_price.unit_price - old_price.unit_price)
         / old_price.unit_price,
         2
     ) AS increase_percent,
+
     p.category,
     s.supplier_name
 
@@ -166,13 +154,12 @@ FROM price_history AS new_price
 
 JOIN price_history AS old_price
     ON new_price.product_id = old_price.product_id
-    AND old_price.valid_from = (
+   AND old_price.valid_from = (
         SELECT MAX(previous_price.valid_from)
         FROM price_history AS previous_price
-        WHERE
-            previous_price.product_id = new_price.product_id
-            AND previous_price.valid_from < new_price.valid_from
-    )
+        WHERE previous_price.product_id = new_price.product_id
+          AND previous_price.valid_from < new_price.valid_from
+   )
 
 JOIN products AS p
     ON new_price.product_id = p.product_id
@@ -180,10 +167,10 @@ JOIN products AS p
 JOIN suppliers AS s
     ON p.supplier_id = s.supplier_id
 
-WHERE
-    new_price.valid_from >= '2026-09-01'
-    AND new_price.valid_from < '2026-11-01'
-    AND new_price.unit_price > old_price.unit_price
+WHERE new_price.valid_from >= '2026-09-01'
+  AND new_price.valid_from < '2026-11-01'
+  AND new_price.unit_price > old_price.unit_price
+  AND old_price.unit_price > 0
 
 ORDER BY
     increase_percent DESC,
@@ -202,22 +189,18 @@ WITH boundary_prices AS (
         (
             SELECT ph.unit_price
             FROM price_history AS ph
-            WHERE
-                ph.product_id = p.product_id
-                AND ph.valid_from <= '2026-08-31'
-            ORDER BY
-                ph.valid_from DESC
+            WHERE ph.product_id = p.product_id
+              AND ph.valid_from <= '2026-08-31'
+            ORDER BY ph.valid_from DESC
             LIMIT 1
         ) AS august_price,
 
         (
             SELECT ph.unit_price
             FROM price_history AS ph
-            WHERE
-                ph.product_id = p.product_id
-                AND ph.valid_from <= '2026-10-31'
-            ORDER BY
-                ph.valid_from DESC
+            WHERE ph.product_id = p.product_id
+              AND ph.valid_from <= '2026-10-31'
+            ORDER BY ph.valid_from DESC
             LIMIT 1
         ) AS october_price
 
@@ -230,22 +213,34 @@ SELECT
     august_price,
     october_price,
 
-    ROUND(
-        100.0 * (october_price - august_price)
-        / august_price,
-        2
-    ) AS net_change_percent,
+    CASE
+        WHEN august_price IS NULL
+          OR october_price IS NULL
+          OR august_price = 0
+        THEN NULL
+        ELSE ROUND(
+            100.0 * (october_price - august_price)
+            / august_price,
+            2
+        )
+    END AS net_change_percent,
 
     CASE
-        WHEN october_price > august_price THEN 'Increase'
-        WHEN october_price < august_price THEN 'Decrease'
-        ELSE 'No change'
+        WHEN august_price IS NULL
+          OR october_price IS NULL
+        THEN 'Insufficient data'
+        WHEN october_price > august_price
+        THEN 'Net increase'
+        WHEN october_price < august_price
+        THEN 'Net decrease'
+        ELSE 'No net change'
     END AS net_change_type
 
 FROM boundary_prices
 
 ORDER BY
     product_id;
+
 
 -- Question 3-B: Count net price changes
 
@@ -256,9 +251,8 @@ WITH boundary_prices AS (
         (
             SELECT ph.unit_price
             FROM price_history AS ph
-            WHERE
-                ph.product_id = p.product_id
-                AND ph.valid_from <= '2026-08-31'
+            WHERE ph.product_id = p.product_id
+              AND ph.valid_from <= '2026-08-31'
             ORDER BY ph.valid_from DESC
             LIMIT 1
         ) AS august_price,
@@ -266,26 +260,38 @@ WITH boundary_prices AS (
         (
             SELECT ph.unit_price
             FROM price_history AS ph
-            WHERE
-                ph.product_id = p.product_id
-                AND ph.valid_from <= '2026-10-31'
+            WHERE ph.product_id = p.product_id
+              AND ph.valid_from <= '2026-10-31'
             ORDER BY ph.valid_from DESC
             LIMIT 1
         ) AS october_price
 
     FROM products AS p
+),
+
+classified_products AS (
+    SELECT
+        product_id,
+
+        CASE
+            WHEN august_price IS NULL
+              OR october_price IS NULL
+            THEN 'Insufficient data'
+            WHEN october_price > august_price
+            THEN 'Net increase'
+            WHEN october_price < august_price
+            THEN 'Net decrease'
+            ELSE 'No net change'
+        END AS net_change_type
+
+    FROM boundary_prices
 )
 
 SELECT
-    CASE
-        WHEN october_price > august_price THEN 'Increase'
-        WHEN october_price < august_price THEN 'Decrease'
-        ELSE 'No change'
-    END AS net_change_type,
-
+    net_change_type,
     COUNT(*) AS product_count
 
-FROM boundary_prices
+FROM classified_products
 
 GROUP BY
     net_change_type
@@ -303,9 +309,8 @@ WITH boundary_prices AS (
         (
             SELECT ph.unit_price
             FROM price_history AS ph
-            WHERE
-                ph.product_id = p.product_id
-                AND ph.valid_from <= '2026-08-31'
+            WHERE ph.product_id = p.product_id
+              AND ph.valid_from <= '2026-08-31'
             ORDER BY ph.valid_from DESC
             LIMIT 1
         ) AS august_price,
@@ -313,9 +318,8 @@ WITH boundary_prices AS (
         (
             SELECT ph.unit_price
             FROM price_history AS ph
-            WHERE
-                ph.product_id = p.product_id
-                AND ph.valid_from <= '2026-10-31'
+            WHERE ph.product_id = p.product_id
+              AND ph.valid_from <= '2026-10-31'
             ORDER BY ph.valid_from DESC
             LIMIT 1
         ) AS october_price
@@ -333,17 +337,17 @@ SELECT
         100.0 * (october_price - august_price)
         / august_price,
         2
-    ) AS net_change_percent
+    ) AS net_increase_percent
 
 FROM boundary_prices
 
-WHERE
-    august_price IS NOT NULL
-    AND october_price IS NOT NULL
-    AND october_price > august_price
+WHERE august_price IS NOT NULL
+  AND october_price IS NOT NULL
+  AND august_price > 0
+  AND october_price > august_price
 
 ORDER BY
-    net_change_percent DESC,
+    net_increase_percent DESC,
     product_id
 
 LIMIT 5;
@@ -358,18 +362,16 @@ WITH increased_products AS (
 
     JOIN price_history AS old_price
         ON new_price.product_id = old_price.product_id
-        AND old_price.valid_from = (
+       AND old_price.valid_from = (
             SELECT MAX(previous_price.valid_from)
             FROM price_history AS previous_price
-            WHERE
-                previous_price.product_id = new_price.product_id
-                AND previous_price.valid_from < new_price.valid_from
-        )
+            WHERE previous_price.product_id = new_price.product_id
+              AND previous_price.valid_from < new_price.valid_from
+       )
 
-    WHERE
-        new_price.valid_from >= '2026-09-01'
-        AND new_price.valid_from < '2026-11-01'
-        AND new_price.unit_price > old_price.unit_price
+    WHERE new_price.valid_from >= '2026-09-01'
+      AND new_price.valid_from < '2026-11-01'
+      AND new_price.unit_price > old_price.unit_price
 ),
 
 boundary_prices AS (
@@ -380,9 +382,8 @@ boundary_prices AS (
         (
             SELECT ph.unit_price
             FROM price_history AS ph
-            WHERE
-                ph.product_id = p.product_id
-                AND ph.valid_from <= '2026-08-31'
+            WHERE ph.product_id = p.product_id
+              AND ph.valid_from <= '2026-08-31'
             ORDER BY ph.valid_from DESC
             LIMIT 1
         ) AS august_price,
@@ -390,9 +391,8 @@ boundary_prices AS (
         (
             SELECT ph.unit_price
             FROM price_history AS ph
-            WHERE
-                ph.product_id = p.product_id
-                AND ph.valid_from <= '2026-10-31'
+            WHERE ph.product_id = p.product_id
+              AND ph.valid_from <= '2026-10-31'
             ORDER BY ph.valid_from DESC
             LIMIT 1
         ) AS october_price
@@ -411,19 +411,21 @@ FROM boundary_prices AS bp
 JOIN increased_products AS ip
     ON bp.product_id = ip.product_id
 
-WHERE
-    bp.october_price <= bp.august_price
+WHERE bp.august_price IS NOT NULL
+  AND bp.october_price IS NOT NULL
+  AND bp.october_price <= bp.august_price
 
 ORDER BY
     bp.product_id;
 
 -- Question 4-A: Top 15 products by August 2026 units sold
--- An increase means a new price version is greater than the nearest prior version.
 
 WITH price_increases AS (
     SELECT DISTINCT
         new_price.product_id
+
     FROM price_history AS new_price
+
     JOIN price_history AS old_price
         ON old_price.product_id = new_price.product_id
        AND old_price.valid_from = (
@@ -432,8 +434,9 @@ WITH price_increases AS (
             WHERE previous_price.product_id = new_price.product_id
               AND previous_price.valid_from < new_price.valid_from
        )
+
     WHERE new_price.valid_from >= '2026-09-01'
-      AND new_price.valid_from <  '2026-11-01'
+      AND new_price.valid_from < '2026-11-01'
       AND new_price.unit_price > old_price.unit_price
 ),
 
@@ -441,12 +444,17 @@ august_sales AS (
     SELECT
         oi.product_id,
         SUM(oi.quantity) AS august_units
+
     FROM order_items AS oi
+
     JOIN orders AS o
         ON o.order_id = oi.order_id
+
     WHERE o.order_date >= '2026-08-01'
-      AND o.order_date <  '2026-09-01'
-    GROUP BY oi.product_id
+      AND o.order_date < '2026-09-01'
+
+    GROUP BY
+        oi.product_id
 ),
 
 top_15 AS (
@@ -456,12 +464,19 @@ top_15 AS (
         p.category,
         s.supplier_name,
         a.august_units
+
     FROM august_sales AS a
+
     JOIN products AS p
         ON p.product_id = a.product_id
+
     JOIN suppliers AS s
         ON s.supplier_id = p.supplier_id
-    ORDER BY a.august_units DESC, p.product_id
+
+    ORDER BY
+        a.august_units DESC,
+        p.product_id
+
     LIMIT 15
 )
 
@@ -471,13 +486,17 @@ SELECT
     t.category,
     t.supplier_name,
     t.august_units,
+
     CASE
         WHEN pi.product_id IS NOT NULL THEN 'Yes'
         ELSE 'No'
-    END AS had_price_increase_in_september_or_october
+    END AS had_price_increase
+
 FROM top_15 AS t
+
 LEFT JOIN price_increases AS pi
     ON pi.product_id = t.product_id
+
 ORDER BY
     t.august_units DESC,
     t.product_id;
@@ -487,7 +506,9 @@ ORDER BY
 WITH price_increases AS (
     SELECT DISTINCT
         new_price.product_id
+
     FROM price_history AS new_price
+
     JOIN price_history AS old_price
         ON old_price.product_id = new_price.product_id
        AND old_price.valid_from = (
@@ -496,8 +517,9 @@ WITH price_increases AS (
             WHERE previous_price.product_id = new_price.product_id
               AND previous_price.valid_from < new_price.valid_from
        )
+
     WHERE new_price.valid_from >= '2026-09-01'
-      AND new_price.valid_from <  '2026-11-01'
+      AND new_price.valid_from < '2026-11-01'
       AND new_price.unit_price > old_price.unit_price
 ),
 
@@ -505,20 +527,30 @@ august_sales AS (
     SELECT
         oi.product_id,
         SUM(oi.quantity) AS august_units
+
     FROM order_items AS oi
+
     JOIN orders AS o
         ON o.order_id = oi.order_id
+
     WHERE o.order_date >= '2026-08-01'
-      AND o.order_date <  '2026-09-01'
-    GROUP BY oi.product_id
+      AND o.order_date < '2026-09-01'
+
+    GROUP BY
+        oi.product_id
 ),
 
 top_15 AS (
     SELECT
-        a.product_id,
-        a.august_units
-    FROM august_sales AS a
-    ORDER BY a.august_units DESC, a.product_id
+        product_id,
+        august_units
+
+    FROM august_sales
+
+    ORDER BY
+        august_units DESC,
+        product_id
+
     LIMIT 15
 ),
 
@@ -526,28 +558,50 @@ top_15_flags AS (
     SELECT
         t.product_id,
         t.august_units,
+
         CASE
             WHEN pi.product_id IS NOT NULL THEN 1
             ELSE 0
         END AS has_increase
+
     FROM top_15 AS t
+
     LEFT JOIN price_increases AS pi
         ON pi.product_id = t.product_id
 )
 
 SELECT
     COUNT(*) AS top_15_product_count,
-    SUM(has_increase) AS products_with_increase,
-    ROUND(100.0 * SUM(has_increase) / COUNT(*), 2)
-        AS percent_of_top_15_with_increase,
-    SUM(august_units) AS total_august_units_of_top_15,
-    SUM(CASE WHEN has_increase = 1 THEN august_units ELSE 0 END)
-        AS august_units_of_products_with_increase,
+
+    SUM(has_increase) AS increased_product_count,
+
     ROUND(
-        100.0 * SUM(CASE WHEN has_increase = 1 THEN august_units ELSE 0 END)
-        / SUM(august_units),
+        100.0 * SUM(has_increase) / COUNT(*),
         2
-    ) AS percent_of_top_15_august_units_from_products_with_increase
+    ) AS increased_product_percent,
+
+    SUM(august_units) AS top_15_august_units,
+
+    SUM(
+        CASE
+            WHEN has_increase = 1 THEN august_units
+            ELSE 0
+        END
+    ) AS increased_products_august_units,
+
+    CASE
+        WHEN SUM(august_units) = 0 THEN NULL
+        ELSE ROUND(
+            100.0 * SUM(
+                CASE
+                    WHEN has_increase = 1 THEN august_units
+                    ELSE 0
+                END
+            ) / SUM(august_units),
+            2
+        )
+    END AS increased_products_share_of_august_units
+
 FROM top_15_flags;
 
 -- Question 5-A: Compare sales in August and October
@@ -555,81 +609,114 @@ FROM top_15_flags;
 WITH selected_products AS (
     SELECT DISTINCT
         new_price.product_id
+
     FROM price_history AS new_price
+
     JOIN price_history AS old_price
         ON new_price.product_id = old_price.product_id
-        AND old_price.valid_from = (
+       AND old_price.valid_from = (
             SELECT MAX(previous_price.valid_from)
             FROM price_history AS previous_price
-            WHERE
-                previous_price.product_id = new_price.product_id
-                AND previous_price.valid_from < new_price.valid_from
-        )
-    WHERE
-        new_price.valid_from >= '2026-09-01'
-        AND new_price.valid_from < '2026-10-01'
-        AND new_price.unit_price > old_price.unit_price
+            WHERE previous_price.product_id = new_price.product_id
+              AND previous_price.valid_from < new_price.valid_from
+       )
+
+    WHERE new_price.valid_from >= '2026-09-01'
+      AND new_price.valid_from < '2026-10-01'
+      AND new_price.unit_price > old_price.unit_price
 ),
 
-august_sales AS (
+monthly_sales AS (
     SELECT
-        oi.product_id,
-        SUM(oi.quantity) AS august_units,
-        SUM(oi.quantity * ph.unit_price) AS august_revenue
-    FROM order_items AS oi
-    JOIN orders AS o
-        ON oi.order_id = o.order_id
-    JOIN price_history AS ph
-        ON oi.price_id = ph.price_id
-    WHERE
-        o.order_date >= '2026-08-01'
-        AND o.order_date < '2026-09-01'
-    GROUP BY
-        oi.product_id
-),
+        sp.product_id,
 
-october_sales AS (
-    SELECT
-        oi.product_id,
-        SUM(oi.quantity) AS october_units,
-        SUM(oi.quantity * ph.unit_price) AS october_revenue
-    FROM order_items AS oi
-    JOIN orders AS o
-        ON oi.order_id = o.order_id
-    JOIN price_history AS ph
-        ON oi.price_id = ph.price_id
-    WHERE
-        o.order_date >= '2026-10-01'
-        AND o.order_date < '2026-11-01'
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-08-01'
+                 AND o.order_date < '2026-09-01'
+                THEN oi.quantity
+                ELSE 0
+            END
+        ) AS august_units,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-10-01'
+                 AND o.order_date < '2026-11-01'
+                THEN oi.quantity
+                ELSE 0
+            END
+        ) AS october_units,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-08-01'
+                 AND o.order_date < '2026-09-01'
+                THEN oi.quantity * ph.unit_price
+                ELSE 0
+            END
+        ) AS august_revenue,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-10-01'
+                 AND o.order_date < '2026-11-01'
+                THEN oi.quantity * ph.unit_price
+                ELSE 0
+            END
+        ) AS october_revenue
+
+    FROM selected_products AS sp
+
+    LEFT JOIN order_items AS oi
+        ON oi.product_id = sp.product_id
+
+    LEFT JOIN orders AS o
+        ON o.order_id = oi.order_id
+       AND (
+            (o.order_date >= '2026-08-01' AND o.order_date < '2026-09-01')
+            OR
+            (o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01')
+       )
+
+    LEFT JOIN price_history AS ph
+        ON ph.price_id = oi.price_id
+
     GROUP BY
-        oi.product_id
+        sp.product_id
 )
 
 SELECT
-    sp.product_id,
-    COALESCE(a.august_units, 0) AS august_units,
-    COALESCE(a.august_revenue, 0) AS august_revenue,
-    COALESCE(oct_sales.october_units, 0) AS october_units,
-    COALESCE(oct_sales.october_revenue, 0) AS october_revenue,
+    p.product_id,
+    p.product_name,
+    ms.august_units,
+    ms.october_units,
+    ROUND(ms.august_revenue, 2) AS august_revenue,
+    ROUND(ms.october_revenue, 2) AS october_revenue,
+
     CASE
-        WHEN COALESCE(a.august_units, 0) = 0 THEN NULL
+        WHEN ms.august_units = 0 THEN NULL
         ELSE ROUND(
-            (
-                COALESCE(oct_sales.october_units, 0) * 100.0
-                / a.august_units
-            ) - 100,
+            100.0 * (ms.october_units - ms.august_units)
+            / ms.august_units,
             2
         )
     END AS units_change_percent
-FROM selected_products AS sp
-LEFT JOIN august_sales AS a
-    ON sp.product_id = a.product_id
-LEFT JOIN october_sales AS oct_sales
-    ON sp.product_id = oct_sales.product_id
-ORDER BY
-    units_change_percent ASC;
 
--- Question 5-A: Top 5 products with largest sales decline
+FROM monthly_sales AS ms
+
+JOIN products AS p
+    ON p.product_id = ms.product_id
+
+ORDER BY
+    CASE
+        WHEN ms.august_units = 0 THEN 1
+        ELSE 0
+    END,
+    units_change_percent ASC,
+    p.product_id;
+
+-- Question 5-B: Top 5 products with largest sales decline
 
 WITH selected_products AS (
     SELECT DISTINCT
@@ -637,184 +724,236 @@ WITH selected_products AS (
     FROM price_history AS new_price
     JOIN price_history AS old_price
         ON new_price.product_id = old_price.product_id
-        AND old_price.valid_from = (
+       AND old_price.valid_from = (
             SELECT MAX(previous_price.valid_from)
             FROM price_history AS previous_price
-            WHERE
-                previous_price.product_id = new_price.product_id
-                AND previous_price.valid_from < new_price.valid_from
-        )
-    WHERE
-        new_price.valid_from >= '2026-09-01'
-        AND new_price.valid_from < '2026-10-01'
-        AND new_price.unit_price > old_price.unit_price
+            WHERE previous_price.product_id = new_price.product_id
+              AND previous_price.valid_from < new_price.valid_from
+       )
+    WHERE new_price.valid_from >= '2026-09-01'
+      AND new_price.valid_from < '2026-10-01'
+      AND new_price.unit_price > old_price.unit_price
 ),
 
-august_sales AS (
-    SELECT
-        oi.product_id,
-        SUM(oi.quantity) AS august_units
-    FROM order_items AS oi
-    JOIN orders AS o
-        ON oi.order_id = o.order_id
-    WHERE
-        o.order_date >= '2026-08-01'
-        AND o.order_date < '2026-09-01'
-    GROUP BY
-        oi.product_id
-),
-
-october_sales AS (
-    SELECT
-        oi.product_id,
-        SUM(oi.quantity) AS october_units
-    FROM order_items AS oi
-    JOIN orders AS o
-        ON oi.order_id = o.order_id
-    WHERE
-        o.order_date >= '2026-10-01'
-        AND o.order_date < '2026-11-01'
-    GROUP BY
-        oi.product_id
-),
-
-sales_comparison AS (
+monthly_sales AS (
     SELECT
         sp.product_id,
-        COALESCE(a.august_units, 0) AS august_units,
-        COALESCE(oct_sales.october_units, 0) AS october_units,
-        ROUND(
-            (
-                COALESCE(oct_sales.october_units, 0) * 100.0
-                / a.august_units
-            ) - 100,
-            2
-        ) AS units_change_percent
+
+        SUM(CASE
+            WHEN o.order_date >= '2026-08-01'
+             AND o.order_date < '2026-09-01'
+            THEN oi.quantity
+            ELSE 0
+        END) AS august_units,
+
+        SUM(CASE
+            WHEN o.order_date >= '2026-10-01'
+             AND o.order_date < '2026-11-01'
+            THEN oi.quantity
+            ELSE 0
+        END) AS october_units,
+
+        SUM(CASE
+            WHEN o.order_date >= '2026-08-01'
+             AND o.order_date < '2026-09-01'
+            THEN oi.quantity * ph.unit_price
+            ELSE 0
+        END) AS august_revenue,
+
+        SUM(CASE
+            WHEN o.order_date >= '2026-10-01'
+             AND o.order_date < '2026-11-01'
+            THEN oi.quantity * ph.unit_price
+            ELSE 0
+        END) AS october_revenue
+
     FROM selected_products AS sp
-    LEFT JOIN august_sales AS a
-        ON sp.product_id = a.product_id
-    LEFT JOIN october_sales AS oct_sales
-        ON sp.product_id = oct_sales.product_id
-    WHERE
-        COALESCE(a.august_units, 0) > 0
+
+    LEFT JOIN order_items AS oi
+        ON oi.product_id = sp.product_id
+
+    LEFT JOIN orders AS o
+        ON o.order_id = oi.order_id
+       AND (
+            (o.order_date >= '2026-08-01' AND o.order_date < '2026-09-01')
+            OR
+            (o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01')
+       )
+
+    LEFT JOIN price_history AS ph
+        ON ph.price_id = oi.price_id
+
+    GROUP BY
+        sp.product_id
 )
 
-SELECT *
-FROM sales_comparison
+SELECT
+    p.product_id,
+    p.product_name,
+    ms.august_units,
+    ms.october_units,
+    ROUND(ms.august_revenue, 2) AS august_revenue,
+    ROUND(ms.october_revenue, 2) AS october_revenue,
+
+    ROUND(
+        100.0 * (ms.october_units - ms.august_units)
+        / ms.august_units,
+        2
+    ) AS units_change_percent
+
+FROM monthly_sales AS ms
+
+JOIN products AS p
+    ON p.product_id = ms.product_id
+
+WHERE ms.august_units > 0
+  AND ms.october_units < ms.august_units
+
 ORDER BY
-    units_change_percent ASC
+    units_change_percent ASC,
+    p.product_id
+
 LIMIT 5;
 
--- Question 5-B: Decreased units but increased revenue
+-- Question 5-C: Decreased units but increased revenue
 
 WITH selected_products AS (
     SELECT DISTINCT
         new_price.product_id
+
     FROM price_history AS new_price
+
     JOIN price_history AS old_price
         ON new_price.product_id = old_price.product_id
-        AND old_price.valid_from = (
+       AND old_price.valid_from = (
             SELECT MAX(previous_price.valid_from)
             FROM price_history AS previous_price
-            WHERE
-                previous_price.product_id = new_price.product_id
-                AND previous_price.valid_from < new_price.valid_from
-        )
-    WHERE
-        new_price.valid_from >= '2026-09-01'
-        AND new_price.valid_from < '2026-10-01'
-        AND new_price.unit_price > old_price.unit_price
+            WHERE previous_price.product_id = new_price.product_id
+              AND previous_price.valid_from < new_price.valid_from
+       )
+
+    WHERE new_price.valid_from >= '2026-09-01'
+      AND new_price.valid_from < '2026-10-01'
+      AND new_price.unit_price > old_price.unit_price
 ),
 
-august_sales AS (
-    SELECT
-        oi.product_id,
-        SUM(oi.quantity) AS august_units,
-        SUM(oi.quantity * ph.unit_price) AS august_revenue
-    FROM order_items AS oi
-    JOIN orders AS o
-        ON oi.order_id = o.order_id
-    JOIN price_history AS ph
-        ON oi.price_id = ph.price_id
-    WHERE
-        o.order_date >= '2026-08-01'
-        AND o.order_date < '2026-09-01'
-    GROUP BY
-        oi.product_id
-),
-
-october_sales AS (
-    SELECT
-        oi.product_id,
-        SUM(oi.quantity) AS october_units,
-        SUM(oi.quantity * ph.unit_price) AS october_revenue
-    FROM order_items AS oi
-    JOIN orders AS o
-        ON oi.order_id = o.order_id
-    JOIN price_history AS ph
-        ON oi.price_id = ph.price_id
-    WHERE
-        o.order_date >= '2026-10-01'
-        AND o.order_date < '2026-11-01'
-    GROUP BY
-        oi.product_id
-),
-
-sales_comparison AS (
+monthly_sales AS (
     SELECT
         sp.product_id,
-        COALESCE(a.august_units, 0) AS august_units,
-        COALESCE(a.august_revenue, 0) AS august_revenue,
-        COALESCE(oct_sales.october_units, 0) AS october_units,
-        COALESCE(oct_sales.october_revenue, 0) AS october_revenue
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-08-01'
+                 AND o.order_date < '2026-09-01'
+                THEN oi.quantity
+                ELSE 0
+            END
+        ) AS august_units,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-10-01'
+                 AND o.order_date < '2026-11-01'
+                THEN oi.quantity
+                ELSE 0
+            END
+        ) AS october_units,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-08-01'
+                 AND o.order_date < '2026-09-01'
+                THEN oi.quantity * ph.unit_price
+                ELSE 0
+            END
+        ) AS august_revenue,
+
+        SUM(
+            CASE
+                WHEN o.order_date >= '2026-10-01'
+                 AND o.order_date < '2026-11-01'
+                THEN oi.quantity * ph.unit_price
+                ELSE 0
+            END
+        ) AS october_revenue
+
     FROM selected_products AS sp
-    LEFT JOIN august_sales AS a
-        ON sp.product_id = a.product_id
-    LEFT JOIN october_sales AS oct_sales
-        ON sp.product_id = oct_sales.product_id
+
+    LEFT JOIN order_items AS oi
+        ON oi.product_id = sp.product_id
+
+    LEFT JOIN orders AS o
+        ON o.order_id = oi.order_id
+       AND (
+            (o.order_date >= '2026-08-01' AND o.order_date < '2026-09-01')
+            OR
+            (o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01')
+       )
+
+    LEFT JOIN price_history AS ph
+        ON ph.price_id = oi.price_id
+
+    GROUP BY
+        sp.product_id
 )
 
-SELECT *
-FROM sales_comparison
-WHERE
-    october_units < august_units
-    AND october_revenue > august_revenue;
-    
+SELECT
+    p.product_id,
+    p.product_name,
+    ms.august_units,
+    ms.october_units,
+    ROUND(ms.august_revenue, 2) AS august_revenue,
+    ROUND(ms.october_revenue, 2) AS october_revenue
+
+FROM monthly_sales AS ms
+
+JOIN products AS p
+    ON p.product_id = ms.product_id
+
+WHERE ms.october_units < ms.august_units
+  AND ms.october_revenue > ms.august_revenue
+
+ORDER BY
+    p.product_id;
+
 -- Question 6: Supplier and Category Analysis
 
 WITH increased_products AS (
     SELECT DISTINCT
         new_price.product_id
+
     FROM price_history AS new_price
+
     JOIN price_history AS old_price
         ON new_price.product_id = old_price.product_id
-        AND old_price.valid_from = (
+       AND old_price.valid_from = (
             SELECT MAX(previous_price.valid_from)
             FROM price_history AS previous_price
-            WHERE
-                previous_price.product_id = new_price.product_id
-                AND previous_price.valid_from < new_price.valid_from
-        )
-    WHERE
-        new_price.valid_from >= '2026-09-01'
-        AND new_price.valid_from < '2026-11-01'
-        AND new_price.unit_price > old_price.unit_price
+            WHERE previous_price.product_id = new_price.product_id
+              AND previous_price.valid_from < new_price.valid_from
+       )
+
+    WHERE new_price.valid_from >= '2026-09-01'
+      AND new_price.valid_from < '2026-11-01'
+      AND new_price.unit_price > old_price.unit_price
 ),
 
 august_sales AS (
     SELECT
         oi.product_id,
-        SUM(
-            oi.quantity * ph.unit_price
-        ) AS august_revenue
+        SUM(oi.quantity * ph.unit_price) AS august_revenue
+
     FROM order_items AS oi
+
     JOIN orders AS o
         ON oi.order_id = o.order_id
+
     JOIN price_history AS ph
         ON oi.price_id = ph.price_id
-    WHERE
-        o.order_date >= '2026-08-01'
-        AND o.order_date < '2026-09-01'
+
+    WHERE o.order_date >= '2026-08-01'
+      AND o.order_date < '2026-09-01'
+
     GROUP BY
         oi.product_id
 ),
@@ -824,14 +963,19 @@ product_metrics AS (
         p.product_id,
         p.supplier_id,
         p.category,
+
         CASE
             WHEN ip.product_id IS NOT NULL THEN 1
             ELSE 0
         END AS has_increase,
+
         COALESCE(a.august_revenue, 0) AS august_revenue
+
     FROM products AS p
+
     LEFT JOIN increased_products AS ip
         ON p.product_id = ip.product_id
+
     LEFT JOIN august_sales AS a
         ON p.product_id = a.product_id
 ),
@@ -841,29 +985,50 @@ supplier_report AS (
         'Supplier' AS report_type,
         s.supplier_name AS group_name,
         COUNT(pm.product_id) AS total_products,
-        SUM(pm.has_increase) AS increased_products,
-        ROUND(
-            100.0 * SUM(pm.has_increase)
-            / COUNT(pm.product_id),
-            2
-        ) AS increased_percent,
-        SUM(pm.august_revenue) AS august_revenue,
+
+        SUM(
+            CASE
+                WHEN pm.has_increase = 1 THEN 1
+                ELSE 0
+            END
+        ) AS increased_products,
+
         CASE
-            WHEN SUM(pm.august_revenue) = 0 THEN NULL
+            WHEN COUNT(pm.product_id) = 0 THEN NULL
             ELSE ROUND(
                 100.0 * SUM(
                     CASE
-                        WHEN pm.has_increase = 1
-                        THEN pm.august_revenue
+                        WHEN pm.has_increase = 1 THEN 1
+                        ELSE 0
+                    END
+                ) / COUNT(pm.product_id),
+                2
+            )
+        END AS increased_percent,
+
+        ROUND(
+            COALESCE(SUM(pm.august_revenue), 0),
+            2
+        ) AS august_revenue,
+
+        CASE
+            WHEN COALESCE(SUM(pm.august_revenue), 0) = 0 THEN NULL
+            ELSE ROUND(
+                100.0 * SUM(
+                    CASE
+                        WHEN pm.has_increase = 1 THEN pm.august_revenue
                         ELSE 0
                     END
                 ) / SUM(pm.august_revenue),
                 2
             )
         END AS increased_revenue_share
-    FROM product_metrics AS pm
-    JOIN suppliers AS s
+
+    FROM suppliers AS s
+
+    LEFT JOIN product_metrics AS pm
         ON pm.supplier_id = s.supplier_id
+
     GROUP BY
         s.supplier_id,
         s.supplier_name
@@ -874,37 +1039,73 @@ category_report AS (
         'Category' AS report_type,
         pm.category AS group_name,
         COUNT(pm.product_id) AS total_products,
-        SUM(pm.has_increase) AS increased_products,
-        ROUND(
-            100.0 * SUM(pm.has_increase)
-            / COUNT(pm.product_id),
-            2
-        ) AS increased_percent,
-        SUM(pm.august_revenue) AS august_revenue,
+
+        SUM(
+            CASE
+                WHEN pm.has_increase = 1 THEN 1
+                ELSE 0
+            END
+        ) AS increased_products,
+
         CASE
-            WHEN SUM(pm.august_revenue) = 0 THEN NULL
+            WHEN COUNT(pm.product_id) = 0 THEN NULL
             ELSE ROUND(
                 100.0 * SUM(
                     CASE
-                        WHEN pm.has_increase = 1
-                        THEN pm.august_revenue
+                        WHEN pm.has_increase = 1 THEN 1
+                        ELSE 0
+                    END
+                ) / COUNT(pm.product_id),
+                2
+            )
+        END AS increased_percent,
+
+        ROUND(
+            COALESCE(SUM(pm.august_revenue), 0),
+            2
+        ) AS august_revenue,
+
+        CASE
+            WHEN COALESCE(SUM(pm.august_revenue), 0) = 0 THEN NULL
+            ELSE ROUND(
+                100.0 * SUM(
+                    CASE
+                        WHEN pm.has_increase = 1 THEN pm.august_revenue
                         ELSE 0
                     END
                 ) / SUM(pm.august_revenue),
                 2
             )
         END AS increased_revenue_share
+
     FROM product_metrics AS pm
+
     GROUP BY
         pm.category
 )
 
-SELECT *
+SELECT
+    report_type,
+    group_name,
+    total_products,
+    increased_products,
+    increased_percent,
+    august_revenue,
+    increased_revenue_share
+
 FROM supplier_report
 
 UNION ALL
 
-SELECT *
+SELECT
+    report_type,
+    group_name,
+    total_products,
+    increased_products,
+    increased_percent,
+    august_revenue,
+    increased_revenue_share
+
 FROM category_report
 
 ORDER BY
@@ -916,20 +1117,27 @@ ORDER BY
 WITH selected_products AS (
     SELECT DISTINCT
         new_price.product_id
+
     FROM price_history AS new_price
+
     JOIN price_history AS old_price
         ON new_price.product_id = old_price.product_id
-        AND old_price.valid_from = (
+       AND old_price.valid_from = (
             SELECT MAX(previous_price.valid_from)
             FROM price_history AS previous_price
-            WHERE
-                previous_price.product_id = new_price.product_id
-                AND previous_price.valid_from < new_price.valid_from
-        )
-    WHERE
-        new_price.valid_from >= '2026-09-01'
-        AND new_price.valid_from < '2026-10-01'
-        AND new_price.unit_price > old_price.unit_price
+            WHERE previous_price.product_id = new_price.product_id
+              AND previous_price.valid_from < new_price.valid_from
+       )
+
+    WHERE new_price.valid_from >= '2026-09-01'
+      AND new_price.valid_from < '2026-10-01'
+      AND new_price.unit_price > old_price.unit_price
+),
+
+all_stores AS (
+    SELECT DISTINCT
+        store_id
+    FROM orders
 ),
 
 store_sales AS (
@@ -955,8 +1163,10 @@ store_sales AS (
         ) AS october_units
 
     FROM orders AS o
+
     JOIN order_items AS oi
         ON o.order_id = oi.order_id
+
     JOIN selected_products AS sp
         ON oi.product_id = sp.product_id
 
@@ -977,24 +1187,33 @@ store_sales AS (
 
 store_comparison AS (
     SELECT
-        store_id,
-        august_units,
-        october_units,
+        st.store_id,
+
+        COALESCE(ss.august_units, 0) AS august_units,
+        COALESCE(ss.october_units, 0) AS october_units,
 
         CASE
-            WHEN august_units = 0 THEN NULL
+            WHEN COALESCE(ss.august_units, 0) = 0 THEN NULL
             ELSE ROUND(
-                (
-                    october_units * 100.0 / august_units
-                ) - 100,
+                100.0 * (
+                    COALESCE(ss.october_units, 0) - ss.august_units
+                ) / ss.august_units,
                 2
             )
         END AS units_change_percent
 
-    FROM store_sales
+    FROM all_stores AS st
+
+    LEFT JOIN store_sales AS ss
+        ON ss.store_id = st.store_id
 )
 
-SELECT *
+SELECT
+    store_id,
+    august_units,
+    october_units,
+    units_change_percent
+
 FROM store_comparison
 
 ORDER BY
@@ -1002,4 +1221,5 @@ ORDER BY
         WHEN units_change_percent IS NULL THEN 1
         ELSE 0
     END,
-    units_change_percent ASC;
+    units_change_percent ASC,
+    store_id;
