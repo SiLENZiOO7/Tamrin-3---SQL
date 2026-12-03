@@ -1,0 +1,97 @@
+product_id,product_name,category,supplier_id
+20001,Shampoo 400ml,Personal Care,507
+20002,Iced Tea 1L,Beverages,502
+20003,Tortilla Chips 150g,Snacks,504
+20004,Nail Polish Remover,Health & Beauty,508
+20005,Fruit Gummies 200g,Snacks,504
+20006,Paper Towels 6pk,Household,506
+20007,Orange Juice 1L,Beverages,512
+20008,Fresh Cream 200ml,Dairy,501
+20009,Coffee Beans 500g,Beverages,502
+20010,Dark Chocolate 100g,Snacks,504
+20011,Surface Cleaner 750ml,Household,506
+20012,Butter Cookies 300g,Snacks,509
+20013,Trash Bags 30pk,Household,506
+20014,Tomato Paste 500g,Grocery,509
+20015,Cotton Pads 100pk,Personal Care,507
+20016,Chicken Nuggets 500g,Frozen Food,505
+20017,Mineral Water 6pk,Beverages,502
+20018,Sunscreen SPF50 100ml,Health & Beauty,508
+20019,Floor Cleaner 1L,Household,512
+20020,Greek Yogurt 500g,Dairy,501
+20021,Granola Bars 6pk,Snacks,504
+20022,Cola 1.5L,Beverages,511
+20023,Mixed Nuts 250g,Snacks,504
+20024,Sliced Cheese 12pk,Dairy,509
+20025,Wheat Flour 1kg,Grocery,509
+20026,Whole Milk 1L,Dairy,501
+20027,Face Mask 3pk,Health & Beauty,508
+20028,Flavored Yogurt 4pk,Dairy,501
+20029,Frozen Broccoli 500g,Frozen Food,505
+20030,Vanilla Ice Cream 1L,Frozen Food,505
+20031,Salted Butter 250g,Dairy,512
+20032,Mixed Vegetables 750g,Frozen Food,505
+20033,Frozen Peas 500g,Frozen Food,512
+20034,Face Serum 30ml,Health & Beauty,508
+20035,Cream Cheese 200g,Dairy,512
+20036,Green Tea 50bags,Beverages,502
+20037,Potato Chips 150g,Snacks,511
+20038,Conditioner 400ml,Personal Care,507
+20039,Hand Soap 500ml,Personal Care,507
+20040,Frozen Corn 500g,Frozen Food,509
+20041,Basmati Rice 5kg,Grocery,503
+20042,Pasta Spaghetti 500g,Grocery,503
+20043,Toothpaste 100ml,Personal Care,512
+20044,Body Lotion 250ml,Personal Care,507
+20045,Facial Wipes 25pk,Health & Beauty,508
+20046,Ground Coffee 250g,Beverages,511
+20047,Frozen Dumplings 400g,Frozen Food,505
+20048,Popcorn 100g,Snacks,511
+20049,Cling Film 30m,Household,506
+20050,Dishwasher Tabs 20pk,Household,506
+20051,Dried Fruit 200g,Snacks,504
+20052,Mozzarella Cheese 250g,Dairy,501
+20053,Fish Fingers 500g,Frozen Food,512
+20054,Canned Beans 400g,Grocery,503
+20055,Hair Gel 200ml,Personal Care,507
+20056,Frozen Waffles 8pk,Frozen Food,505
+20057,Vitamin Soap 100g,Health & Beauty,510
+20058,Cheddar Cheese 200g,Dairy,512
+20059,Dish Soap 1L,Household,506
+20060,Deodorant 150ml,Personal Care,507
+20061,Bath Salts 500g,Health & Beauty,508
+20062,Long Grain Rice 2kg,Grocery,512
+20063,Brown Sugar 1kg,Grocery,509
+20064,Cooking Oil 1L,Grocery,503
+20065,Milk Chocolate 100g,Snacks,504
+20066,Frozen Berries 400g,Frozen Food,505
+20067,Crackers 250g,Snacks,504
+20068,Low Fat Milk 1L,Dairy,501
+20069,Face Cleanser 150ml,Personal Care,507
+20070,Frozen Fries 1kg,Frozen Food,505
+20071,Black Pepper 100g,Grocery,503
+20072,Frozen Pizza 400g,Frozen Food,505
+20073,Plain Yogurt 1kg,Dairy,512
+20074,Bathroom Cleaner 750ml,Household,510
+20075,Salted Peanuts 300g,Snacks,509
+20076,Pasta Penne 500g,Grocery,512
+20077,Fruit Drink 1L,Beverages,502
+20078,Energy Drink 4pk,Beverages,502
+20079,Tissues 200pk,Household,510
+20080,Olive Oil 500ml,Grocery,503
+20081,Lip Balm 2pk,Health & Beauty,508
+20082,Toothbrush 2pk,Personal Care,507
+20083,Hand Sanitizer 500ml,Health & Beauty,508
+20084,Body Wash 500ml,Personal Care,512
+20085,Sparkling Water 6pk,Beverages,502
+20086,Shaving Foam 200ml,Health & Beauty,508
+20087,Aluminum Foil 15m,Household,506
+20088,Hair Mask 250ml,Health & Beauty,508
+20089,Laundry Detergent 2L,Household,510
+20090,Breakfast Oats 750g,Grocery,511
+20091,Eye Cream 20ml,Health & Beauty,512
+20092,Lactose Free Milk 1L,Dairy,509
+20093,Kitchen Sponges 5pk,Household,506
+20094,Black Tea 100bags,Beverages,502
+20095,Apple Juice 1L,Beverages,512
+20096,Hand Cream 75ml,Personal Care,512
