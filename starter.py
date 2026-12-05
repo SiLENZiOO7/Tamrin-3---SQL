@@ -1,157 +1,103 @@
 from pathlib import Path
-
 import csv
-
 import sqlite3
 
 import pandas as pd
-
 from tabulate import tabulate
 
-DATA_DIR = Path(__file__).resolve().parent
 
+DATA_DIR = Path(__file__).resolve().parent
 DB_FILE = DATA_DIR / "retail_case.db"
 
 SCHEMA = """
-
 DROP TABLE IF EXISTS order_items;
-
 DROP TABLE IF EXISTS orders;
-
 DROP TABLE IF EXISTS price_history;
-
 DROP TABLE IF EXISTS products;
-
 DROP TABLE IF EXISTS suppliers;
 
 CREATE TABLE suppliers (
-
     supplier_id INTEGER PRIMARY KEY,
-
     supplier_name TEXT NOT NULL
-
 );
 
 CREATE TABLE products (
-
     product_id INTEGER PRIMARY KEY,
-
     product_name TEXT NOT NULL,
-
     category TEXT NOT NULL,
-
     supplier_id INTEGER NOT NULL REFERENCES suppliers(supplier_id)
-
 );
 
 CREATE TABLE price_history (
-
     price_id INTEGER PRIMARY KEY,
-
     product_id INTEGER NOT NULL REFERENCES products(product_id),
-
     valid_from TEXT NOT NULL,
-
     unit_price REAL NOT NULL CHECK (unit_price > 0),
-
     UNIQUE(product_id, valid_from)
-
 );
 
 CREATE TABLE orders (
-
     order_id INTEGER PRIMARY KEY,
-
     order_date TEXT NOT NULL,
-
     store_id INTEGER NOT NULL
-
 );
 
 CREATE TABLE order_items (
-
     order_item_id INTEGER PRIMARY KEY,
-
     order_id INTEGER NOT NULL REFERENCES orders(order_id),
-
     product_id INTEGER NOT NULL REFERENCES products(product_id),
-
     price_id INTEGER NOT NULL REFERENCES price_history(price_id),
-
     quantity INTEGER NOT NULL CHECK (quantity > 0)
-
 );
 
 CREATE INDEX idx_price_history ON price_history(product_id, valid_from);
-
 CREATE INDEX idx_orders_date ON orders(order_date);
-
 CREATE INDEX idx_items_product ON order_items(product_id);
-
 CREATE INDEX idx_items_order ON order_items(order_id);
-
 """
 
 TABLE_COLUMNS = {
-
     "suppliers": ["supplier_id", "supplier_name"],
-
     "products": ["product_id", "product_name", "category", "supplier_id"],
-
     "price_history": ["price_id", "product_id", "valid_from", "unit_price"],
-
     "orders": ["order_id", "order_date", "store_id"],
-
     "order_items": ["order_item_id", "order_id", "product_id", "price_id", "quantity"],
-
 }
 
+
 def connect_db(rebuild=True):
-
     con = sqlite3.connect(DB_FILE)
-
     con.row_factory = sqlite3.Row
-
     con.execute("PRAGMA foreign_keys = ON")
 
     if rebuild:
-
         con.executescript(SCHEMA)
 
         for table, columns in TABLE_COLUMNS.items():
-
             path = DATA_DIR / f"{table}.csv"
 
             with path.open("r", encoding="utf-8-sig", newline="") as file:
-
                 reader = csv.DictReader(file)
 
                 if reader.fieldnames != columns:
-
                     raise ValueError(f"Unexpected columns in {path.name}")
 
                 names = ", ".join(columns)
-
                 params = ", ".join("?" for _ in columns)
-
                 statement = f"INSERT INTO {table} ({names}) VALUES ({params})"
 
                 con.executemany(
-
                     statement,
-
                     ([row[column] for column in columns] for row in reader),
-
                 )
 
         con.commit()
 
     return con
 
-QUERIES = {
 
-    "Q1": """
-WITH supplier_sales AS (
+QUERIES = {
+    "Q1": """\nWITH supplier_sales AS (
     SELECT
         s.supplier_id,
         s.supplier_name,
@@ -233,11 +179,8 @@ FROM supplier_sales
 
 ORDER BY
     october_revenue DESC,
-    supplier_name;
-    """,
-
-    "Q2_A": """
-WITH price_events AS (
+    supplier_name;\n    """,
+    "Q2_A": """\nWITH price_events AS (
     SELECT
         new_price.product_id,
 
@@ -279,11 +222,8 @@ ORDER BY
         WHEN 'Increase' THEN 1
         WHEN 'Decrease' THEN 2
         ELSE 3
-    END;
-    """,
-
-    "Q2_B": """
-SELECT
+    END;\n    """,
+    "Q2_B": """\nSELECT
     p.product_id,
     p.product_name,
     new_price.valid_from AS price_change_date,
@@ -326,11 +266,8 @@ ORDER BY
     new_price.valid_from,
     p.product_id
 
-LIMIT 10;
-    """,
-
-    "Q3_A": """
-WITH boundary_prices AS (
+LIMIT 10;\n    """,
+    "Q3_A": """\nWITH boundary_prices AS (
     SELECT
         p.product_id,
         p.product_name,
@@ -388,11 +325,8 @@ SELECT
 FROM boundary_prices
 
 ORDER BY
-    product_id;
-    """,
-
-    "Q3_B": """
-WITH boundary_prices AS (
+    product_id;\n    """,
+    "Q3_B": """\nWITH boundary_prices AS (
     SELECT
         p.product_id,
 
@@ -445,11 +379,8 @@ GROUP BY
     net_change_type
 
 ORDER BY
-    net_change_type;
-    """,
-
-    "Q3_C": """
-WITH boundary_prices AS (
+    net_change_type;\n    """,
+    "Q3_C": """\nWITH boundary_prices AS (
     SELECT
         p.product_id,
         p.product_name,
@@ -498,11 +429,8 @@ ORDER BY
     net_increase_percent DESC,
     product_id
 
-LIMIT 5;
-    """,
-
-    "Q3_D": """
-WITH increased_products AS (
+LIMIT 5;\n    """,
+    "Q3_D": """\nWITH increased_products AS (
     SELECT DISTINCT
         new_price.product_id
 
@@ -564,11 +492,8 @@ WHERE bp.august_price IS NOT NULL
   AND bp.october_price <= bp.august_price
 
 ORDER BY
-    bp.product_id;
-    """,
-
-    "Q4_A": """
-WITH price_increases AS (
+    bp.product_id;\n    """,
+    "Q4_A": """\nWITH price_increases AS (
     SELECT DISTINCT
         new_price.product_id
 
@@ -647,11 +572,8 @@ LEFT JOIN price_increases AS pi
 
 ORDER BY
     t.august_units DESC,
-    t.product_id;
-    """,
-
-    "Q4_B": """
-WITH price_increases AS (
+    t.product_id;\n    """,
+    "Q4_B": """\nWITH price_increases AS (
     SELECT DISTINCT
         new_price.product_id
 
@@ -750,11 +672,8 @@ SELECT
         )
     END AS increased_products_share_of_august_units
 
-FROM top_15_flags;
-    """,
-
-    "Q5_A": """
-WITH selected_products AS (
+FROM top_15_flags;\n    """,
+    "Q5_A": """\nWITH selected_products AS (
     SELECT DISTINCT
         new_price.product_id
 
@@ -862,11 +781,8 @@ ORDER BY
         ELSE 0
     END,
     units_change_percent ASC,
-    p.product_id;
-    """,
-
-    "Q5_B": """
-WITH selected_products AS (
+    p.product_id;\n    """,
+    "Q5_B": """\nWITH selected_products AS (
     SELECT DISTINCT
         new_price.product_id
     FROM price_history AS new_price
@@ -961,11 +877,8 @@ ORDER BY
     units_change_percent ASC,
     p.product_id
 
-LIMIT 5;
-    """,
-
-    "Q5_C": """
-WITH selected_products AS (
+LIMIT 5;\n    """,
+    "Q5_C": """\nWITH selected_products AS (
     SELECT DISTINCT
         new_price.product_id
 
@@ -1062,11 +975,8 @@ WHERE ms.october_units < ms.august_units
   AND ms.october_revenue > ms.august_revenue
 
 ORDER BY
-    p.product_id;
-    """,
-
-    "Q6": """
-WITH increased_products AS (
+    p.product_id;\n    """,
+    "Q6": """\nWITH increased_products AS (
     SELECT DISTINCT
         new_price.product_id
 
@@ -1258,11 +1168,8 @@ FROM category_report
 
 ORDER BY
     report_type,
-    group_name;
-    """,
-
-    "Q7": """
-WITH selected_products AS (
+    group_name;\n    """,
+    "Q7": """\nWITH selected_products AS (
     SELECT DISTINCT
         new_price.product_id
 
@@ -1370,29 +1277,31 @@ ORDER BY
         ELSE 0
     END,
     units_change_percent ASC,
-    store_id;
-    """,
-
+    store_id;\n    """,
 }
 
-if __name__ == "__main__":
 
+if __name__ == "__main__":
     con = connect_db()
 
-    for name, sql in QUERIES.items():
+    try:
+        for name, sql in QUERIES.items():
+            print(f"\\n{name}:")
+            result = pd.read_sql_query(sql, con)
 
-        print(f"\n{name}:")
+            if result.empty:
+                print("No rows returned.")
+            else:
+                print(
+                    tabulate(
+                        result,
+                        headers="keys",
+                        tablefmt="grid",
+                        showindex=False,
+                        missingval="NULL",
+                    )
+                )
 
-        result = pd.read_sql_query(sql, con)
-
-        if result.empty:
-
-            print("No rows returned.")
-
-        else:
-
-            print(tabulate(result, headers="keys", tablefmt="grid", showindex=False, missingval="NULL"))
-
-        print(f"Returned rows: {len(result)}")
-
-    con.close()
+            print(f"Returned rows: {len(result)}")
+    finally:
+        con.close()
