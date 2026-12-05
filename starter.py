@@ -1286,7 +1286,7 @@ if __name__ == "__main__":
 
     try:
         for name, sql in QUERIES.items():
-            print(f"\\n{name}:")
+            print(f"\n{name}:")
             result = pd.read_sql_query(sql, con)
 
             if result.empty:
